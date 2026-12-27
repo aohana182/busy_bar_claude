@@ -123,25 +123,34 @@ curl.exe -sS -X POST "http://10.0.4.20/api/apps/launch?app_id=me.afonsojramos.us
 If the list has `me.afonsojramos.usage` but the menu does not, restart the bar. If the list does not have it,
 install it again.
 
-### `could not reach the bar at 10.0.4.20: fetch failed`
+### `sent usage ... with curl, because Node's request failed`
 
-The companion hides the details because they could contain the bar's password. Check the connection:
+Nothing to fix. On some PCs Node.js cannot send to the bar although `curl` can, as with the upload above. The
+companion then uses `curl`, and the message shows Node's error code.
+
+### `could not reach the bar`
+
+If the message is only `fetch failed`, your copy is older than the `curl` fallback: run `git pull` in the
+repository's folder and start the companion again. Otherwise neither Node.js nor `curl` got through, and the message
+shows both errors. Check the connection:
 
 ```powershell
 Test-NetConnection 10.0.4.20 -Port 80
 ```
 
-- **`TcpTestSucceeded : False`:** reconnect the bar, or try another USB port or cable. Some cables only charge.
-- **`TcpTestSucceeded : True`:** Node.js may be failing where `curl` works, as with the upload above. Start the
-  companion again. If it still fails, send one snapshot with `curl`:
+If it prints `TcpTestSucceeded : False`, reconnect the bar, or try another USB port or cable. Some cables only charge.
 
-  ```powershell
-  cd $HOME\busy_bar_claude\companion
-  node src/cli.ts --print --once --providers claude | Out-File -Encoding ascii feed.json
-  curl.exe -sS -X POST -H "Expect:" -H "Content-Type: application/octet-stream" --data-binary "@feed.json" "http://10.0.4.20/api/storage/write?path=/ext/apps_data/js_apps/me.afonsojramos.usage/usage.json"
-  ```
+### The bar shows `stale`
 
-  A snapshot does not update, and the bar shows `stale` after about an hour.
+No new numbers have arrived for over an hour. See what the companion reports:
+
+```powershell
+cd $HOME\busy_bar_claude\companion
+node src/cli.ts --once --providers claude
+```
+
+If it prints `sent usage`, the running companion had stopped: start it again. A companion that was running during a
+`git pull` uses the old code until it is restarted.
 
 ### `Claude: not set up on this machine, skipping`
 

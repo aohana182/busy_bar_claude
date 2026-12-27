@@ -76,8 +76,10 @@ async function main(): Promise<void> {
       return;
     }
     try {
-      await pushFeed(feed, settings);
-      if (pushStatus !== "ok") log(`sent usage for ${feed.accounts.length} account(s) to the bar at ${settings.host}`);
+      const curlReason = await pushFeed(feed, settings);
+      const how = curlReason === null ? "" : ` with curl, because Node's request failed (${curlReason})`;
+      if (pushStatus !== "ok")
+        log(`sent usage for ${feed.accounts.length} account(s) to the bar at ${settings.host}${how}`);
       pushStatus = "ok";
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

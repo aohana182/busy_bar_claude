@@ -58,5 +58,8 @@ jobs:
       - name: Build
         run: vp run build
 
+      - name: Test sending to the bar
+        run: vp test --run companion/test/bar.test.ts
+
       - name: Start the companion
         run: node companion/src/cli.ts --print --once --providers claude

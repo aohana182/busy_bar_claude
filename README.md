@@ -162,6 +162,7 @@ On Windows, see also [Windows troubleshooting](docs/windows.md#troubleshooting) 
 
 - On Windows, `app:install` can fail with `terminated` after the bar accepts the package. The cause is unknown;
   [installing with `curl`](docs/windows.md#the-upload-fails-with-terminated) works.
+- On some Windows PCs Node.js cannot send to the bar although `curl` can. The companion falls back to `curl`.
 - `@busy-app/cli` 0.6.0 cannot build this app on Windows by itself. This repository patches it in `patches/`.
 
 ## Development
