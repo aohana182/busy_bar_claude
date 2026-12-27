@@ -252,7 +252,10 @@ function resetElements(
 
 /** The rolling window that Claude and Codex call the current session. */
 const SESSION = "5h";
-/** Its digits are 10 pixels tall: drawn at -2 they fill rows 0-9, above a bar on rows 12-15. */
+/**
+ * The build packages only the fonts it finds written as `font: "name"`, so the elements below spell
+ * this one out. Its digits are 10 pixels tall: drawn at -2 they fill rows 0-9, above a bar on rows 12-15.
+ */
 const LARGE = "extra_large";
 const LARGE_Y = -2;
 
@@ -280,8 +283,17 @@ export function sessionFrame(account: Account, nowSeconds: number, style: TextSt
   const room = WIDTH - style.measure(used, LARGE) - 1;
   const reset = formats.find((text) => style.measure(text, LARGE) <= room) ?? formats[formats.length - 1];
   const elements: Element[] = [
-    { id: "s_percent", type: "text", x: 0, y: LARGE_Y, text: used, font: LARGE, color },
-    { id: "s_reset", type: "text", x: WIDTH, y: LARGE_Y, align: "top_right", text: reset, font: LARGE, color: GREY },
+    { id: "s_percent", type: "text", x: 0, y: LARGE_Y, text: used, font: "extra_large", color },
+    {
+      id: "s_reset",
+      type: "text",
+      x: WIDTH,
+      y: LARGE_Y,
+      align: "top_right",
+      text: reset,
+      font: "extra_large",
+      color: GREY,
+    },
     {
       id: "s_box",
       type: "rectangle",

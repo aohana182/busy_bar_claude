@@ -39,7 +39,7 @@ replace the companion.
 ## Requirements
 
 - A BUSY Bar with firmware 1.4.1 or later, connected over USB for the first install
-- [Node.js](https://nodejs.org) 24
+- [Node.js](https://nodejs.org) 24 or later
 - [Vite+](https://viteplus.dev), which provides the `vp` command
 - A computer signed in to the tools you want to track, such as Claude Code
 

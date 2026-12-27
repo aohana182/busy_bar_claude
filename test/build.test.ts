@@ -19,3 +19,11 @@ test("package.json and the lockfile meet the BUSY Apps Catalog's build rules", (
   assert.doesNotMatch(read("pnpm-lock.yaml"), /^---$/m);
   assert.match(pkg.devDependencies["@busy-app/cli"] ?? "", /^\d+\.\d+\.\d+$/);
 });
+
+test("every font the app measures is written where the build looks for it", () => {
+  // busy-cli packages only the fonts it finds as a literal `font: "name"`; measuring any other fails on the bar.
+  const source = read("src/frame.ts");
+  const measured = /type MeasureText = \(text: string, font: ([^)]+)\)/.exec(source)?.[1].match(/[a-z_]+/g) ?? [];
+  assert.ok(measured.length > 0);
+  for (const font of measured) assert.match(source, new RegExp(`^[^*/]*\\bfont: "${font}"[,\\s}]`, "m"), font);
+});

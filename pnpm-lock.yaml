@@ -10,6 +10,11 @@ catalogs:
       specifier: 1.5.0
       version: 1.5.0
 
+patchedDependencies:
+  '@busy-app/cli@0.6.0':
+    hash: 542ceb8848a697d27b3514f15ed5d922619b6e7f209dbb05e0d36c41a13e8ee5
+    path: patches/@busy-app__cli@0.6.0.patch
+
 importers:
 
   .:
@@ -20,7 +25,7 @@ importers:
     devDependencies:
       '@busy-app/cli':
         specifier: 0.6.0
-        version: 0.6.0(@types/node@24.19.2)
+        version: 0.6.0(patch_hash=542ceb8848a697d27b3514f15ed5d922619b6e7f209dbb05e0d36c41a13e8ee5)(@types/node@24.19.2)
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -1214,7 +1219,7 @@ snapshots:
       openapi-fetch: 0.14.1
       protobufjs: 8.8.1
 
-  '@busy-app/cli@0.6.0(@types/node@24.19.2)':
+  '@busy-app/cli@0.6.0(patch_hash=542ceb8848a697d27b3514f15ed5d922619b6e7f209dbb05e0d36c41a13e8ee5)(@types/node@24.19.2)':
     dependencies:
       '@clack/prompts': 1.8.1
       vite: 8.1.4(@types/node@24.19.2)

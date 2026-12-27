@@ -1,0 +1,13 @@
+diff --git a/dist/lib/fontMapsPlugin.js b/dist/lib/fontMapsPlugin.js
+index 39097c68ffa13d6c0790eae20d504c2a1bd3988c..25c2f7efebbb0d3b9563e7eea71163ccf7bd7fd5 100644
+--- a/dist/lib/fontMapsPlugin.js
++++ b/dist/lib/fontMapsPlugin.js
+@@ -122,7 +122,7 @@ export function fontMaps(project) {
+                 return 'export const MAPS = [];\n';
+             // Importing a map that is not on disk would fail to resolve.
+             const fonts = [...found].filter((f) => known.has(f)).sort();
+-            const imports = fonts.map((f, i) => `import f${i} from '${resolve(maps, `${f}.json`)}';`).join('\n');
++            const imports = fonts.map((f, i) => `import f${i} from ${JSON.stringify(resolve(maps, `${f}.json`).replaceAll('\\', '/'))};`).join('\n');
+             return `${imports}\nexport const MAPS = [${fonts.map((_, i) => `f${i}`).join(', ')}];\n`;
+         },
+         handleHotUpdate({ file, server }) {

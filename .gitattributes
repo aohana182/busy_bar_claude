@@ -1,0 +1,2 @@
+# Patches must keep LF endings to apply on Windows.
+patches/** text eol=lf
