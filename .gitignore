@@ -15,3 +15,6 @@ dist
 .idea
 .DS_Store
 *.sw?
+
+# A usage snapshot made while troubleshooting (docs/windows.md)
+companion/feed.json

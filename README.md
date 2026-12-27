@@ -45,6 +45,8 @@ replace the companion.
 
 ## Quick start
 
+On Windows, follow [Windows setup](docs/windows.md) instead.
+
 1. Install the app on the bar:
 
    ```sh
@@ -154,6 +156,14 @@ the same account, the bar shows the more recent numbers.
 | `could not reach the bar`              | Check the USB connection, or `--host` and the HTTP API setting over Wi-Fi                  |
 | Claude shows two limits, not three     | Your account's usage response has no weekly limit for a single model                       |
 
+On Windows, see also [Windows troubleshooting](docs/windows.md#troubleshooting) for build, upload and connection errors.
+
+### Known issues
+
+- On Windows, `app:install` can fail with `terminated` after the bar accepts the package. The cause is unknown;
+  [installing with `curl`](docs/windows.md#the-upload-fails-with-terminated) works.
+- `@busy-app/cli` 0.6.0 cannot build this app on Windows by itself. This repository patches it in `patches/`.
+
 ## Development
 
 ```sh
@@ -167,7 +177,7 @@ vp run build        # package the app into dist/
 | ------------ | ---------------------------------------------------- |
 | `src/`       | The app, which runs in the bar's JerryScript runtime |
 | `companion/` | The Node.js companion and its providers              |
-| `docs/`      | Provider list and feed format                        |
+| `docs/`      | Provider list, feed format and Windows setup         |
 
 Read [AGENTS.md](AGENTS.md) before changing the app: it covers the runtime's lifecycle and memory limits.
 
@@ -179,6 +189,7 @@ Changed in December 2026:
 - The companion reads Claude's weekly limits for single models.
 - Pages with one or two limits show the time to every reset, not only when a limit is full.
 - The **Session only, large** setting is new.
+- The app builds on Windows, and CI checks it.
 
 The app id is unchanged, so installing this version replaces the original on the bar.
 
