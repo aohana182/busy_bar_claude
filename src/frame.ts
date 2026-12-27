@@ -1,5 +1,5 @@
 import type { DisplayDrawParams } from "@busy-app/busy-lib";
-import { currentPercent, formatRemaining, type Account, type UsageWindow } from "./usage.ts";
+import { currentPercent, formatRemaining, remainingFormats, type Account, type UsageWindow } from "./usage.ts";
 
 export type Element = DisplayDrawParams["elements"][number];
 
@@ -17,7 +17,7 @@ const PROVIDER_COLORS: Record<string, string> = {
 };
 
 /** Pixel width of a string in a font; the device build provides the real one. */
-export type MeasureText = (text: string, font: "tiny" | "small") => number;
+export type MeasureText = (text: string, font: "tiny" | "small" | "extra_large") => number;
 
 /**
  * Numbers and names use the "small" font, whose digits are 5 pixels tall; "tiny" (4 pixels) makes
@@ -173,6 +173,199 @@ function windowElements(
   return elements;
 }
 
+/** Shown when a window has not started, so it has no reset time yet. */
+const NO_RESET = "--";
+
+/** One window's texts on a page that shows resets; percent is null for a window without a limit. */
+interface ResetRow {
+  percent: number | null;
+  reset: string;
+}
+
+interface ResetLayout {
+  nameX: number;
+  /** The percentage's right edge. */
+  percentRight: number;
+  rows: ResetRow[];
+}
+
+/**
+ * Lays out each window as its name, percentage and time to reset, in the most detailed time format
+ * that fits every row. Null when no window has a coming reset or the texts do not fit; the page
+ * then draws bars. A glyph's advance ends in a blank column, so columns may touch.
+ */
+function resetLayout(
+  labels: Element[],
+  windows: UsageWindow[],
+  nowSeconds: number,
+  style: TextStyle,
+): ResetLayout | null {
+  const limited = windows.filter((window) => window.usedPercent !== null);
+  const coming = (window: UsageWindow) => window.resetsAt !== null && window.resetsAt > nowSeconds;
+  if (!limited.some(coming)) return null;
+
+  const widest = (texts: string[], font: "tiny" | "small" = FONT) =>
+    Math.max(0, ...texts.map((text) => style.measure(text, font)));
+  const labelWidth = Math.max(
+    ...labels.map((label) => (label.type === "text" ? widest([label.text], label.font === "tiny" ? "tiny" : FONT) : 0)),
+  );
+  const nameX = labelWidth + 1;
+  const nameWidth = widest(limited.map((window) => windowName(window, style)));
+  const percentWidth = widest(limited.map((window) => `${Math.round(currentPercent(window, nowSeconds) ?? 0)}%`));
+  for (const format of [0, 1, 2]) {
+    const rows = windows.map((window) => ({
+      percent: currentPercent(window, nowSeconds),
+      reset: coming(window) ? cased(remainingFormats(window.resetsAt ?? 0, nowSeconds)[format], style) : NO_RESET,
+    }));
+    const resetWidth = widest(rows.filter((row) => row.percent !== null).map((row) => row.reset));
+    if (nameX + nameWidth + percentWidth + resetWidth <= WIDTH) {
+      return { nameX, percentRight: WIDTH - resetWidth, rows };
+    }
+  }
+  return null;
+}
+
+/** A window's name, how much of it is used, and the time until it resets. */
+function resetElements(
+  window: UsageWindow,
+  row: number,
+  y: number,
+  percent: number,
+  reset: string,
+  style: TextStyle,
+  { nameX, percentRight }: ResetLayout,
+): Element[] {
+  const text = { type: "text", y, font: FONT } as const;
+  return [
+    { ...text, id: `w${row}_name`, x: nameX, text: windowName(window, style), color: GREY },
+    {
+      ...text,
+      id: `w${row}_value`,
+      x: percentRight,
+      align: "top_right",
+      text: `${Math.round(percent)}%`,
+      color: barColor(percent),
+    },
+    { ...text, id: `w${row}_reset`, x: WIDTH, align: "top_right", text: reset, color: "#FFFFFFFF" },
+  ];
+}
+
+/** The rolling window that Claude and Codex call the current session. */
+const SESSION = "5h";
+/** Its digits are 10 pixels tall: drawn at -2 they fill rows 0-9, above a bar on rows 12-15. */
+const LARGE = "extra_large";
+const LARGE_Y = -2;
+
+/**
+ * The current session alone, across the whole screen: percentage, time to reset, and a bar. There
+ * is no room for a name, so the percentage's colour identifies the provider and only providers with
+ * a colour of their own get this page. Null when another window is full, because the session's
+ * number would then hide the limit that blocks the account.
+ */
+export function sessionFrame(account: Account, nowSeconds: number, style: TextStyle): Element[] | null {
+  const color = PROVIDER_COLORS[account.provider];
+  const session = account.windows.find((window) => window.name === SESSION);
+  if (color === undefined || account.error !== null || !session) return null;
+  const percent = currentPercent(session, nowSeconds);
+  if (percent === null) return null;
+  if (account.windows.some((window) => window !== session && (currentPercent(window, nowSeconds) ?? 0) >= 100)) {
+    return null;
+  }
+
+  const used = `${Math.round(percent)}%`;
+  const formats =
+    session.resetsAt !== null && session.resetsAt > nowSeconds
+      ? remainingFormats(session.resetsAt, nowSeconds).map((text) => cased(text, style))
+      : [NO_RESET];
+  const room = WIDTH - style.measure(used, LARGE) - 1;
+  const reset = formats.find((text) => style.measure(text, LARGE) <= room) ?? formats[formats.length - 1];
+  const elements: Element[] = [
+    { id: "s_percent", type: "text", x: 0, y: LARGE_Y, text: used, font: LARGE, color },
+    { id: "s_reset", type: "text", x: WIDTH, y: LARGE_Y, align: "top_right", text: reset, font: LARGE, color: GREY },
+    {
+      id: "s_box",
+      type: "rectangle",
+      x: 0,
+      y: 12,
+      width: WIDTH,
+      height: 4,
+      border_width: 1,
+      border_color: BAR_BORDER,
+      fill: "none",
+    },
+  ];
+  const fill = Math.round((Math.min(percent, 100) / 100) * (WIDTH - 2));
+  if (fill > 0) {
+    elements.push({
+      id: "s_fill",
+      type: "rectangle",
+      x: 1,
+      y: 13,
+      width: fill,
+      height: 2,
+      border_width: 0,
+      fill: "solid",
+      fill_colors: [barColor(percent)],
+    });
+  }
+  return elements;
+}
+
+/** Three columns: "Session" needs the first to be wider; "4h59m" and "6d23h" fill the others. */
+const COLUMNS = [
+  { x: 0, width: 26 },
+  { x: 27, width: 22 },
+  { x: 50, width: 22 },
+];
+/** Tiny labels fill rows 0-3, percentages rows 5-9, and times to reset rows 11-15. */
+const LABEL_Y = -1;
+const PERCENT_Y = 3;
+const RESET_Y = 9;
+
+/** A column's heading: "Session" and "Week" for the account's windows, or the model's name. */
+function heading(window: UsageWindow, width: number, style: TextStyle): string {
+  if (window.name === SESSION) {
+    const text = cased("Session", style);
+    return style.measure(text, "tiny") <= width ? text : cased("Now", style);
+  }
+  const text = window.name === "7d" ? "Week" : window.name;
+  // Descenders would run into the percentage, so a name such as "Opus" is drawn in capitals.
+  return fit(/[gjpqy]/.test(text) ? text.toUpperCase() : cased(text, style), width, style.measure, "tiny");
+}
+
+/**
+ * Three limits side by side, each with its usage and time to reset: Claude's session, week and
+ * model limit. Like the session page it has no account name, only the provider's colour. Null when
+ * the account has fewer than three limits, which fit the named page.
+ */
+export function overviewFrame(account: Account, nowSeconds: number, style: TextStyle): Element[] | null {
+  const color = PROVIDER_COLORS[account.provider];
+  const windows = account.windows.filter((window) => window.usedPercent !== null).slice(0, COLUMNS.length);
+  if (color === undefined || account.error !== null || windows.length < COLUMNS.length) return null;
+  return windows.flatMap((window, column): Element[] => {
+    const { x, width } = COLUMNS[column];
+    const percent = currentPercent(window, nowSeconds) ?? 0;
+    const formats =
+      window.resetsAt !== null && window.resetsAt > nowSeconds
+        ? remainingFormats(window.resetsAt, nowSeconds).map((text) => cased(text, style))
+        : [NO_RESET];
+    const reset = formats.find((text) => style.measure(text, FONT) <= width) ?? formats[formats.length - 1];
+    return [
+      { id: `c${column}_name`, type: "text", x, y: LABEL_Y, text: heading(window, width, style), font: "tiny", color },
+      {
+        id: `c${column}_percent`,
+        type: "text",
+        x,
+        y: PERCENT_Y,
+        text: `${Math.round(percent)}%`,
+        font: FONT,
+        color: barColor(percent),
+      },
+      { id: `c${column}_reset`, type: "text", x, y: RESET_Y, text: reset, font: FONT, color: "#FFFFFFFF" },
+    ];
+  });
+}
+
 /** The elements for one account's page. */
 export function accountFrame(account: Account, nowSeconds: number, style: TextStyle): Element[] {
   const windows = account.error === null ? account.windows.slice(0, ROW_Y.length) : [];
@@ -213,8 +406,14 @@ export function accountFrame(account: Account, nowSeconds: number, style: TextSt
     elements.push(notice(account.error, RED));
     return elements;
   }
+  const resets = resetLayout(elements, windows, nowSeconds, style);
   windows.forEach((window, row) => {
     const y = windows.length === 1 ? SINGLE_ROW_Y : ROW_Y[row];
+    const shown = resets?.rows[row];
+    if (resets && shown && shown.percent !== null) {
+      elements.push(...resetElements(window, row, y, shown.percent, shown.reset, style, resets));
+      return;
+    }
     elements.push(...windowElements(window, row, y, nowSeconds, style, layout));
   });
   if (windows.length === 0) elements.push(notice("no data", GREY));

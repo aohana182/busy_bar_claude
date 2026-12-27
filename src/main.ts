@@ -1,7 +1,7 @@
 import { textWidth } from "@busy-app/busy-lib";
 import { device } from "@shared/device";
 import manifest from "./appmeta/manifest.json";
-import { accountFrame, messageFrame, type Element } from "./frame.ts";
+import { accountFrame, messageFrame, overviewFrame, sessionFrame, type Element } from "./frame.ts";
 import { markStale, mergeAccounts, parseUsage, type Account } from "./usage.ts";
 
 /** The name the app draws under; the device clears elements by this id. */
@@ -22,6 +22,8 @@ const COMPANION_MAX_AGE_MS = 65 * 60_000;
 let hubUrl = "";
 /** From the "uppercase" setting. */
 let uppercase = false;
+/** From the "session_only" setting: the current session alone, in large digits. */
+let sessionOnly = false;
 /** Each source's last successful read, so one failing source keeps its last numbers. */
 let companionAccounts: Account[] = [];
 let hubAccounts: Account[] = [];
@@ -38,14 +40,20 @@ let drawAgain = false;
 /** One refresh at a time. The firmware's fetch fails after 5 s without data, so a request cannot hang. */
 let refreshing = false;
 
-const measure = (text: string, font: "tiny" | "small") => textWidth(text, font);
+const measure = (text: string, font: "tiny" | "small" | "extra_large") => textWidth(text, font);
 
 const report = (err: unknown) => console.error(`${APP}: ${err instanceof Error ? err.message : String(err)}`);
 
 function frame(): Element[] {
   const style = { measure, uppercase };
   if (accounts.length === 0) return messageFrame(message, style);
-  return accountFrame(accounts[page % accounts.length], Math.floor(Date.now() / 1000), style);
+  const account = accounts[page % accounts.length];
+  const now = Math.floor(Date.now() / 1000);
+  // The session and overview pages have no account name, so two logins of one provider need the named page.
+  const alone = accounts.filter((other) => other.provider === account.provider).length === 1;
+  if (!alone) return accountFrame(account, now, style);
+  const session = sessionOnly ? sessionFrame(account, now, style) : null;
+  return session ?? overviewFrame(account, now, style) ?? accountFrame(account, now, style);
 }
 
 /** Sends the current page: clears elements it no longer uses and draws the ones that changed. */
@@ -127,9 +135,14 @@ async function loadSettings(): Promise<void> {
   const document: unknown = JSON.parse(await response.text());
   const values = typeof document === "object" && document !== null ? (document as { values?: unknown }).values : null;
   if (typeof values !== "object" || values === null) return;
-  const { hub_url, uppercase: upper } = values as { hub_url?: unknown; uppercase?: unknown };
+  const {
+    hub_url,
+    uppercase: upper,
+    session_only,
+  } = values as { hub_url?: unknown; uppercase?: unknown; session_only?: unknown };
   if (typeof hub_url === "string" && /^https?:\/\/\S+$/.test(hub_url)) hubUrl = hub_url;
   uppercase = upper === true;
+  sessionOnly = session_only === true;
 }
 
 /**

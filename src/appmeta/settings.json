@@ -8,6 +8,11 @@
       "default": "",
       "max_length": 64
     },
+    "session_only": {
+      "label": "Session only, large",
+      "type": "boolean",
+      "default": false
+    },
     "uppercase": {
       "label": "Uppercase text",
       "type": "boolean",

@@ -129,6 +129,22 @@ export function currentPercent(window: UsageWindow, nowSeconds: number): number 
   return window.usedPercent;
 }
 
+/**
+ * Time until a reset in its two largest units, most detailed first: "2h05m", "2h05", "2h". Rounded
+ * up to the minute, so the last minute still reads "1m".
+ */
+export function remainingFormats(resetsAt: number, nowSeconds: number): string[] {
+  const minutes = Math.max(1, Math.ceil((resetsAt - nowSeconds) / 60));
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days > 0) return [`${days}d${hours % 24}h`, `${days}d${hours % 24}`, `${days}d`];
+  if (hours > 0) {
+    const rest = String(minutes % 60).padStart(2, "0");
+    return [`${hours}h${rest}m`, `${hours}h${rest}`, `${hours}h`];
+  }
+  return [`${minutes}m`, `${minutes}m`, `${minutes}m`];
+}
+
 /** Time until a reset in the largest whole unit: "2d", "5h", "40m". */
 export function formatRemaining(resetsAt: number, nowSeconds: number): string {
   const seconds = Math.max(0, resetsAt - nowSeconds);

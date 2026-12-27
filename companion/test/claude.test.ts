@@ -93,3 +93,37 @@ test("a rejected token asks to sign in", async () => {
   const [account] = await claude.fetch(context);
   assert.equal(account.error, "sign in");
 });
+
+test("reports a model's weekly limit from the limits array", async () => {
+  const reset = "2026-11-20T02:00:00.283070+00:00";
+  const scoped = (display_name: string | null, percent: unknown) => ({
+    kind: "weekly_scoped",
+    group: "weekly",
+    percent,
+    resets_at: reset,
+    scope: { model: display_name === null ? null : { id: null, display_name }, surface: null },
+  });
+  const limits = [
+    null,
+    { kind: "session", group: "session", percent: 16, resets_at: reset, scope: null },
+    { kind: "weekly_all", group: "weekly", percent: 31, resets_at: reset, scope: null },
+    scoped(null, 5),
+    scoped("All models", 31),
+    scoped("Fable", 100),
+    scoped("Fable", 7),
+  ];
+  const context = fakeContext({
+    files: { "/home/test/.claude/.credentials.json": credentials() },
+    responses: [json({ ...usage, limits })],
+  });
+  const [account] = await claude.fetch(context);
+  assert.deepEqual(
+    account.windows.map((w) => [w.name, w.used_percent, w.resets_at]),
+    [
+      ["5h", 16, 1794591000],
+      ["7d", 31, 1795140000],
+      ["Fable", 100, 1795140000],
+    ],
+  );
+  assert.equal(account.blocked, false);
+});

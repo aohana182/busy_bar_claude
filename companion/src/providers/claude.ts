@@ -1,5 +1,14 @@
 import { join } from "node:path";
-import { accountLabel, feedWindow, finiteNumber, isoToSeconds, isRecord, type FeedAccount } from "../feed.ts";
+import {
+  accountLabel,
+  feedWindow,
+  finiteNumber,
+  isoToSeconds,
+  isRecord,
+  windowName,
+  type FeedAccount,
+  type FeedWindow,
+} from "../feed.ts";
 import { HttpError, NotConfigured, RateLimited, retryAfterSeconds, type Context, type Provider } from "./types.ts";
 
 // Reads the Claude Code sign-in without changing it, as CodexBar does: the token is never
@@ -69,10 +78,29 @@ async function readEmail(context: Context): Promise<string | null> {
   }
 }
 
+/**
+ * Weekly limits for a single model, such as Fable. They are only in the response's `limits` array,
+ * where `scope.model.display_name` names the model; the account-wide limits there repeat WINDOWS.
+ */
+function modelWindows(limits: unknown, nowSeconds: number): FeedWindow[] {
+  if (!Array.isArray(limits)) return [];
+  const windows: FeedWindow[] = [];
+  for (const limit of limits) {
+    if (!isRecord(limit) || limit.kind !== "weekly_scoped") continue;
+    const model = isRecord(limit.scope) ? limit.scope.model : null;
+    const name = isRecord(model) && typeof model.display_name === "string" ? model.display_name.trim() : "";
+    const used = finiteNumber(limit.percent);
+    if (name === "" || /^all models$/i.test(name) || used === null) continue;
+    if (windows.some((window) => window.name === name)) continue;
+    windows.push(feedWindow(10080, used, isoToSeconds(limit.resets_at), nowSeconds, name));
+  }
+  return windows;
+}
+
 /** Turns the usage response into windows; unknown or missing windows are left out. */
 export function parseUsage(json: unknown, nowSeconds: number) {
   if (!isRecord(json)) return null;
-  const windows = [];
+  const windows: FeedWindow[] = [];
   for (const { key, minutes } of WINDOWS) {
     const window = json[key];
     if (!isRecord(window)) continue;
@@ -80,6 +108,7 @@ export function parseUsage(json: unknown, nowSeconds: number) {
     if (used === null) continue;
     windows.push(feedWindow(minutes, used, isoToSeconds(window.resets_at), nowSeconds));
   }
+  windows.push(...modelWindows(json.limits, nowSeconds));
   return windows;
 }
 
@@ -121,7 +150,9 @@ export const claude: Provider = {
 
     const windows = parseUsage(await response.json(), now);
     if (windows === null) throw new HttpError("Claude", response.status);
-    const blocked = windows.some((window) => (window.used_percent ?? 0) >= 100);
+    // A full model limit leaves the other models usable, so only the account-wide windows block.
+    const accountWide = new Set(WINDOWS.map(({ minutes }) => windowName(minutes)));
+    const blocked = windows.some((window) => accountWide.has(window.name) && (window.used_percent ?? 0) >= 100);
     return [{ ...base, blocked, windows }];
   },
 };
